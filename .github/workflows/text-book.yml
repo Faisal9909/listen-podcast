@@ -1,0 +1,63 @@
+name: Text book to audio
+
+# Voices prepared book chapters (books/<dir>/NN.json: title, text, date) with the podcast's
+# Arabic voice into incoming/<prefix>-NN.mp3 + .json, committing after each chapter.
+on:
+  workflow_dispatch:
+    inputs:
+      dir:
+        description: "مجلد الكتاب داخل books/ (مثل nafs)"
+        required: true
+      prefix:
+        description: "بادئة ملفات incoming (مثل nafs)"
+        required: true
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: text-book-${{ inputs.dir }}
+  cancel-in-progress: false
+
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r podcast/requirements.txt && (command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg))
+      - name: Voice each chapter
+        env:
+          DIR: ${{ inputs.dir }}
+          PREFIX: ${{ inputs.prefix }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for src in books/$DIR/*.json; do
+            n=$(basename "$src" .json)
+            base="incoming/$PREFIX-$n"
+            [ -f "$base.mp3" ] && continue
+            python3 - "$src" "$base" <<'PY'
+          import json, sys, shutil
+          from pathlib import Path
+          sys.path.insert(0, "podcast")
+          import build
+          src, base = sys.argv[1], sys.argv[2]
+          data = json.loads(Path(src).read_text(encoding="utf-8"))
+          mp3 = Path(base + ".mp3")
+          mp3.parent.mkdir(exist_ok=True)
+          build.synthesize(build.clean_for_speech(data["text"]), mp3, build.VOICE_AR)
+          build.shrink(mp3)
+          Path(base + ".json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+          print(base, round(mp3.stat().st_size / 1e6, 1), "MB", flush=True)
+          PY
+            git add "$base.mp3" "$base.json"
+            git commit -q -m "Book chapter voiced: $base"
+            for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep 10; done
+          done
+          gh workflow run podcast.yml -R "${{ github.repository }}" --ref main
