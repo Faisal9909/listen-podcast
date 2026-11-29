@@ -555,6 +555,12 @@ def load_published(base_url):
 
 
 INCOMING_DIR = HERE.parent / "incoming"
+RAW_BASE = f"https://raw.githubusercontent.com/{os.environ.get('GITHUB_REPOSITORY', 'Faisal9909/listen-podcast')}/main"
+
+
+def audio_url(ep, base_url):
+    """Where an episode's MP3 is served: the Pages site, or the repository for external ones."""
+    return ep.get("url") or f"{base_url}/episodes/{ep['id']}.mp3"
 
 
 def incoming_audio():
@@ -575,6 +581,9 @@ def incoming_audio():
             "text": data.get("text", ""),
             "date": data["date"],
             "audio": str(mp3),
+            # Big books stay in the repository and the feed links to them there, since the
+            # Pages site is capped at 1 GB.
+            **({"url": f"{RAW_BASE}/incoming/{mp3.name}"} if data.get("external") else {}),
         })
     return found
 
@@ -658,7 +667,7 @@ def write_feed(episodes, base_url, path, title=PODCAST_TITLE, image=None, serial
       <title>{escape(ep["title"])}</title>
       <guid isPermaLink="false">{ep["id"]}</guid>
       <pubDate>{pub}</pubDate>{number}
-      <enclosure url="{base_url}/episodes/{ep["id"]}.mp3" length="{ep["bytes"]}" type="audio/mpeg"/>
+      <enclosure url="{escape(audio_url(ep, base_url))}" length="{ep["bytes"]}" type="audio/mpeg"/>
       <itunes:duration>{ep["duration"]}</itunes:duration>
       <description>{escape(ep["text"])}</description>
     </item>"""
@@ -692,7 +701,7 @@ def write_player(episodes, base_url, path):
             f"""<article>
   <h2>{html.escape(ep["title"])}</h2>
   <p class="meta">{day} · {minutes} د</p>
-  <audio controls preload="none" src="episodes/{ep["id"]}.mp3"></audio>
+  <audio controls preload="none" src="{html.escape(ep.get("url") or f"episodes/{ep['id']}.mp3")}"></audio>
   <details><summary>النص</summary><p>{html.escape(ep["text"]).replace(chr(10), "<br>")}</p></details>
 </article>"""
         )
@@ -892,6 +901,9 @@ def main():
     # A file that cannot be fetched stops the run: publishing without it would drop the episode.
     for ep in episodes:
         mp3 = ep_dir / f"{ep['id']}.mp3"
+        if ep.get("url"):  # served from the repository, not from this site
+            mp3.unlink(missing_ok=True)
+            continue
         if not mp3.exists():
             data = episode_audio(ep["id"], base_url)
             if not data:
@@ -900,13 +912,14 @@ def main():
     # Older episodes were published at 48 kbps; re-encode them once, four at a time.
     from concurrent.futures import ThreadPoolExecutor
 
+    hosted = [ep for ep in episodes if not ep.get("url")]
     with ThreadPoolExecutor(4) as pool:
-        changed = list(pool.map(lambda ep: shrink(ep_dir / f"{ep['id']}.mp3"), episodes))
+        changed = list(pool.map(lambda ep: shrink(ep_dir / f"{ep['id']}.mp3"), hosted))
         # Combined episodes published before fix_header existed show only their first part's length.
-        fixed = list(pool.map(lambda ep: fix_header(ep_dir / f"{ep['id']}.mp3"), episodes))
+        fixed = list(pool.map(lambda ep: fix_header(ep_dir / f"{ep['id']}.mp3"), hosted))
     changed = [a or b for a, b in zip(changed, fixed)]
     log(f"Rewrote the length header of {sum(fixed)} joined episode(s).")
-    for ep, did in zip(episodes, changed):
+    for ep, did in zip(hosted, changed):
         if did:
             mp3 = ep_dir / f"{ep['id']}.mp3"
             ep["bytes"], ep["duration"] = mp3.stat().st_size, mp3_seconds(mp3)
