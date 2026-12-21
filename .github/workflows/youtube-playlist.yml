@@ -1,0 +1,120 @@
+# Turns a YouTube playlist (one lesson per video) into podcast episodes: the audio of each video from
+# item "start" on is saved to incoming/, which podcast/build.py publishes. The files are served from the
+# repository ("external") like the books, because the Pages site is capped at 1 GB.
+# Safe to run again: a lesson whose mp3 already exists in incoming/ is skipped.
+name: youtube-playlist
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "YouTube playlist URL"
+        required: true
+      start:
+        description: "First playlist item to take"
+        required: true
+        default: "1"
+      end:
+        description: "Last playlist item to take (empty = to the end)"
+        required: false
+      title:
+        description: "Episode title prefix; the podcast channel is the text before ' — '"
+        required: true
+      prefix:
+        description: "Prefix for the files in incoming/ (keeps names unique)"
+        required: true
+permissions:
+  contents: write
+  actions: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Install
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q -U "yt-dlp[default]"
+      - name: Download, convert and commit one episode at a time
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ inputs.url }}
+          START: ${{ inputs.start }}
+          END: ${{ inputs.end }}
+          TITLE: ${{ inputs.title }}
+          PREFIX: ${{ inputs.prefix }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 - <<'PY'
+          import glob, json, os, re, subprocess, sys, time
+          from datetime import datetime, timedelta, timezone
+
+          start = int(os.environ["START"])
+          end = int(os.environ["END"]) if os.environ.get("END", "").strip() else 10**6
+          title, prefix = os.environ["TITLE"], os.environ["PREFIX"]
+
+          listing = subprocess.run(
+              ["yt-dlp", "--flat-playlist", "--print", "%(playlist_index)s\t%(id)s\t%(title)s", os.environ["URL"]],
+              check=True, capture_output=True, text=True).stdout
+          items = []
+          for line in listing.splitlines():
+              n, vid, name = line.split("\t", 2)
+              if start <= int(n) <= end:
+                  items.append((int(n), vid, name))
+          print(f"{len(items)} lessons to take (items {start}-{items[-1][0] if items else '?'})", flush=True)
+
+          def label(name):
+              # "... | الدرس (٣٠)" -> "الدرس (٣٠)"; any other title is kept whole
+              m = re.search(r"(الدرس.*)$", name)
+              return (m.group(1) if m else name).strip()
+
+          def run(*cmd):
+              return subprocess.run(cmd).returncode == 0
+
+          base_time = datetime.now(timezone.utc)
+          done, failed = [], []
+          for n, vid, name in items:
+              base = f"incoming/{prefix}-{n:02d}"
+              if os.path.exists(base + ".mp3") and os.path.exists(base + ".json"):
+                  print(f"{n:02d} already there, skipped", flush=True)
+                  continue
+              for f in glob.glob("src.*"):
+                  os.remove(f)
+              ok = False
+              for attempt in range(3):
+                  if run("yt-dlp", "--no-playlist", "-f", "bestaudio", "-o", "src.%(ext)s",
+                         f"https://www.youtube.com/watch?v={vid}") and glob.glob("src.*"):
+                      ok = True
+                      break
+                  time.sleep(30)
+              if not ok or not run("ffmpeg", "-nostdin", "-v", "error", "-y", "-i", glob.glob("src.*")[0], "-vn",
+                                   "-map", "0:a", "-ac", "1", "-ar", "24000", "-b:a", "32k", base + ".mp3"):
+                  print(f"{n:02d} FAILED {name}", flush=True)
+                  failed.append(n)
+                  continue
+              lesson = label(name)
+              # dates a second apart, in lesson order, keep the episodes in order
+              meta = {"title": f"{title}: {lesson}", "text": f"{title}. {lesson}.", "external": True,
+                      "date": (base_time + timedelta(seconds=n)).isoformat()}
+              json.dump(meta, open(base + ".json", "w", encoding="utf-8"), ensure_ascii=False)
+              subprocess.run(["git", "add", base + ".mp3", base + ".json"], check=True)
+              subprocess.run(["git", "commit", "-q", "-m", f"Lesson saved: {prefix}-{n:02d}"], check=True)
+              for _ in range(5):
+                  if run("git", "pull", "-q", "--rebase", "origin", "main") and run("git", "push", "-q", "origin", "HEAD:main"):
+                      break
+                  time.sleep(10)
+              done.append(n)
+              print(f"{n:02d} ok  {lesson}", flush=True)
+          print(f"done: {len(done)}  failed: {failed}", flush=True)
+          if failed:
+              sys.exit(1)
+          PY
+      - name: Publish
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run podcast.yml -R "${{ github.repository }}" --ref main
