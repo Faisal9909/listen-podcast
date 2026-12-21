@@ -46,7 +46,10 @@ jobs:
           END: ${{ inputs.end }}
           TITLE: ${{ inputs.title }}
           PREFIX: ${{ inputs.prefix }}
+          YT_COOKIES: ${{ secrets.YT_COOKIES }}
         run: |
+          # YouTube refuses datacenter IPs without a login; cookies.txt (Netscape format) in the YT_COOKIES secret fixes that
+          if [ -n "$YT_COOKIES" ]; then printf '%s\n' "$YT_COOKIES" > "$RUNNER_TEMP/cookies.txt"; export YT_COOKIE_FILE="$RUNNER_TEMP/cookies.txt"; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           python3 - <<'PY'
@@ -58,7 +61,7 @@ jobs:
           title, prefix = os.environ["TITLE"], os.environ["PREFIX"]
 
           listing = subprocess.run(
-              ["yt-dlp", "--flat-playlist", "--print", "%(playlist_index)s\t%(id)s\t%(title)s", os.environ["URL"]],
+              ["yt-dlp", *cookies, "--flat-playlist", "--print", "%(playlist_index)s\t%(id)s\t%(title)s", os.environ["URL"]],
               check=True, capture_output=True, text=True).stdout
           items = []
           for line in listing.splitlines():
@@ -71,6 +74,8 @@ jobs:
               # "... | الدرس (٣٠)" -> "الدرس (٣٠)"; any other title is kept whole
               m = re.search(r"(الدرس.*)$", name)
               return (m.group(1) if m else name).strip()
+
+          cookies = ["--cookies", os.environ["YT_COOKIE_FILE"]] if os.environ.get("YT_COOKIE_FILE") else []
 
           def run(*cmd):
               return subprocess.run(cmd).returncode == 0
@@ -86,7 +91,7 @@ jobs:
                   os.remove(f)
               ok = False
               for attempt in range(3):
-                  if run("yt-dlp", "--no-playlist", "-f", "bestaudio", "-o", "src.%(ext)s",
+                  if run("yt-dlp", *cookies, "--no-playlist", "-f", "bestaudio", "-o", "src.%(ext)s",
                          f"https://www.youtube.com/watch?v={vid}") and glob.glob("src.*"):
                       ok = True
                       break
