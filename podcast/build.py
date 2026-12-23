@@ -594,6 +594,10 @@ def topic_slug(topic):
 
 def topic_cover(topic, base_url, topics_dir):
     """URL of the topic's cover: reuse the published one, otherwise draw it; None falls back to cover.png."""
+    # A cover made by hand: podcast/topic-covers/<slug>-<version>.jpg; a new version is a new address for the apps.
+    own = sorted((HERE / "topic-covers").glob(f"{topic_slug(topic)}-*.jpg"))
+    if own:
+        return f"{RAW_BASE}/podcast/topic-covers/{own[-1].name}"
     name = f"{topic_slug(topic)}-{covers.DESIGN_VERSION}.png"
     out = topics_dir / name
     try:
@@ -856,7 +860,9 @@ def main():
     log(f"New episodes this run: {len(new)}, still waiting: {max(0, waiting)}")
     combines = plan_combines(published, emails)
     log(f"Series ready to combine: {len(combines)}")
-    if not new and not dropped and not combines and not restored:
+    # REBUILD=true republishes the site as it is, e.g. after changing a cover.
+    rebuild = os.environ.get("REBUILD", "") == "true"
+    if not new and not dropped and not combines and not restored and not rebuild:
         set_output("changed", "false")
         return
 
@@ -892,7 +898,7 @@ def main():
         created.append(episode)
         removed += replaced
         published = [ep for ep in published if ep["id"] not in replaced]
-    if not created and not dropped:
+    if not created and not dropped and not rebuild:
         set_output("changed", "false")
         return
 
