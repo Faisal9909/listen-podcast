@@ -572,9 +572,12 @@ def incoming_audio():
     found = []
     for meta in sorted(INCOMING_DIR.glob("*.json")):
         mp3 = meta.with_suffix(".mp3")
-        if not mp3.exists():
-            continue
         data = json.loads(meta.read_text(encoding="utf-8"))
+        if not mp3.exists():
+            # A whole book recorded and kept elsewhere: a list of finished episodes, each with its
+            # own id, url, bytes, duration and place in the book (order).
+            found += data.get("episodes", [])
+            continue
         found.append({
             "id": "imp-" + hashlib.sha1(meta.stem.encode()).hexdigest()[:16],
             "title": data["title"],
@@ -641,7 +644,9 @@ def course_order(episodes, topic):
         name, part = part_of(ep)
         name = name or ep["title"]
         rest = name[len(topic):].strip(" —–-|:,") if name.startswith(topic) else name
-        if rest in explicit:
+        if "order" in ep:
+            rank = (0, ep["order"], "")
+        elif rest in explicit:
             rank = (0, explicit.index(rest), "")
         elif number := re.search(r"\b(?:Chapter|Part|Unit|Module)\s+(\d+)", rest, re.I):
             rank = (1, int(number.group(1)), "")
@@ -874,6 +879,9 @@ def main():
 
     created = []
     for msg in new:
+        if msg.get("url") and not msg.get("audio"):  # finished and kept elsewhere
+            created.append(msg)
+            continue
         mp3 = ep_dir / f"{msg['id']}.mp3"
         spoken = f"{msg['title']}.\n\n{msg['text']}"
         if msg.get("audio"):  # already voiced elsewhere (see incoming_audio)
