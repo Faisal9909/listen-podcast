@@ -618,9 +618,10 @@ def topic_cover(topic, base_url, topics_dir):
 # Series whose order cannot be read from their names; the rest go by number in the name, then date.
 SERIES_ORDER = {
     "Software Engineering": [
-        "Programming Fundamentals", "Languages, Frameworks, and Libraries", "How Software Runs", "Data",
-        "The Web Stack", "Architecture and Structure", "Security", "Reliability", "Maintainability",
-        "Shipping", "Judgment",
+        # Module order as written: later modules refer back to earlier ones.
+        "How Software Runs", "Programming Fundamentals", "Languages, Frameworks, and Libraries",
+        "The Web Stack", "Data", "Architecture and Structure", "Security", "Reliability",
+        "Maintainability", "Shipping", "Judgment",
     ],
     "Operating Models": ["What It Is", "The Canvas"],
     "Operating Models Deep Dive": ["Neighbouring Concepts", "Components"],
