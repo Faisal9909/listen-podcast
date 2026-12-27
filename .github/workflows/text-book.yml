@@ -1,7 +1,8 @@
 name: Text book to audio
 
 # Voices prepared book chapters (books/<dir>/NN.json: title, text, date) with the podcast's
-# Arabic or English voice into incoming/<prefix>-NN.mp3 + .json, committing after each chapter.
+# Arabic or English voice into incoming/<prefix>-NN.mp3 + .json, a few chapters at a time,
+# then publishes them together. Chapters already voiced are skipped, so a re-run fills gaps.
 on:
   workflow_dispatch:
     inputs:
@@ -20,53 +21,62 @@ concurrency:
   group: text-book-${{ inputs.dir }}
   cancel-in-progress: false
 
+env:
+  DIR: ${{ inputs.dir }}
+  PREFIX: ${{ inputs.prefix }}
+  GH_TOKEN: ${{ github.token }}
+
 jobs:
-  voice:
+  list:
     runs-on: ubuntu-latest
-    timeout-minutes: 340
+    outputs:
+      chapters: ${{ steps.find.outputs.chapters }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            books
+      - id: find
+        run: echo "chapters=$(ls books/$DIR/*.json | xargs -n1 basename -s .json | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
+
+  voice:
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        chapter: ${{ fromJson(needs.list.outputs.chapters) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            podcast
+            books
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install -q -r podcast/requirements.txt && (command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg))
-      - name: Voice each chapter
+      - name: Voice the chapter
         env:
-          DIR: ${{ inputs.dir }}
-          PREFIX: ${{ inputs.prefix }}
-          GH_TOKEN: ${{ github.token }}
+          N: ${{ matrix.chapter }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for src in books/$DIR/*.json; do
-            n=$(basename "$src" .json)
-            base="incoming/$PREFIX-$n"
-            [ -f "$base.mp3" ] && continue
-            python3 - "$src" "$base" <<'PY'
-          import json, re, subprocess, sys
-          from pathlib import Path
-          sys.path.insert(0, "podcast")
-          import build
-          src, base = sys.argv[1], sys.argv[2]
-          data = json.loads(Path(src).read_text(encoding="utf-8"))
-          mp3 = Path(base + ".mp3")
-          mp3.parent.mkdir(exist_ok=True)
-          build.RATE = data.get("rate") or build.RATE
-          voice = build.VOICE_AR if build.is_arabic(data["text"]) else build.VOICE_EN
-          # A line holding only "..." is a pause for the listener to think.
-          pause = subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono", "-t", "5",
-                                  "-b:a", "48k", "-write_xing", "0", "-f", "mp3", "-"], capture_output=True, check=True).stdout
-          audio = []
-          for part in re.split(r"\n\.\.\.\n", data["text"]):
-              build.synthesize(build.clean_for_speech(part), mp3, voice)
-              audio.append(mp3.read_bytes())
-          mp3.write_bytes(pause.join(audio))
-          build.shrink(mp3)
-          Path(base + ".json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-          print(base, round(mp3.stat().st_size / 1e6, 1), "MB", flush=True)
-          PY
-            git add "$base.mp3" "$base.json"
-            git commit -q -m "Book chapter voiced: $base"
-            for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep 10; done
+          base="incoming/$PREFIX-$N"
+          git cat-file -e "HEAD:$base.mp3" 2>/dev/null && exit 0
+          python3 podcast/voice_chapter.py "books/$DIR/$N.json" "$base"
+          git add --sparse "$base.mp3" "$base.json"
+          git commit -q -m "Book chapter voiced: $base"
+          for i in 1 2 3 4 5 6 7 8; do
+            git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0
+            sleep $((RANDOM % 10 + 3))
           done
-          gh workflow run podcast.yml -R "${{ github.repository }}" --ref main
+          exit 1
+
+  publish:
+    needs: voice
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh workflow run podcast.yml -R "${{ github.repository }}" --ref main
