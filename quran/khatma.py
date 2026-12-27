@@ -1,13 +1,16 @@
-"""Reading and review feeds for one reciter.
+"""Memorization (الحفظ) and review (المراجعة) feeds for one reciter.
 
-  <key>.xml         the reading feed people already follow, first hizb to last. "new" gives its 60
+The show title, every episode title and every cover (drawn by covers.js) start with the show's own word,
+because the podcast app's mini player shows only the episode title and cover.
+
+  <key>.xml         memorization: the feed already followed, first hizb to last. "new" gives its 60
                     episodes fresh ids (and the khatma number), so Apple Podcasts shows them all as
                     new and unplayed and the listener starts again from the first hizb.
   <key>-review.xml  review: the last hizbs only (REVIEW_FROM to 60); a separate show, so reviewing
-                    never moves the reading position.
+                    never moves the memorization position.
 
-usage: python quran/khatma.py <key>          rebuild the review feed
-       python quran/khatma.py <key> new      start the next khatma in the reading feed
+usage: python quran/khatma.py <key>          relabel the memorization feed, rebuild the review feed
+       python quran/khatma.py <key> new      start the next khatma in the memorization feed
 """
 import json
 import re
@@ -39,34 +42,38 @@ def main():
     head, rest = source.split("<item>", 1)
     items = ["<item>" + part for part in rest.split("<item>")]
     items[-1] = items[-1].split("</channel>")[0]
-    name = re.search(r"<title>[^<]*: ([^<]+)</title>", head).group(1)
+    name = re.search(r"<itunes:author>([^<]+)</itunes:author>", head).group(1)
     started = datetime.fromisoformat(entry["started"])
 
-    def feed(title, description, chosen, guid_prefix):
-        top = re.sub(r"<title>[^<]*</title>", f"<title>{title}</title>", head, count=1)
+    k = entry["khatma"]
+    new = sys.argv[2:] == ["new"]
+
+    def feed(show, word, cover, description, chosen, guid_prefix=None):
+        """guid_prefix None keeps the ids and dates, so the app keeps what was played."""
+        top = re.sub(r"<title>[^<]*</title>", f"<title>{show} — {name}</title>", head, count=1)
         top = re.sub(r"<description>[^<]*</description>", f"<description>{description}</description>", top, count=1)
+        top = re.sub(r"/covers/[^\"/]+\.jpg", f"/covers/{key}-{cover}.jpg", top)
         out = []
         for n, item in chosen:
-            item = re.sub(r"<guid isPermaLink=\"false\">[^<]*</guid>",
-                          f'<guid isPermaLink="false">{guid_prefix}-{n:02d}</guid>', item)
-            # one minute apart, all in the past, so the order is the hizb order
-            date = started - timedelta(minutes=61 - n)
-            item = re.sub(r"<pubDate>[^<]*</pubDate>", f"<pubDate>{format_datetime(date, usegmt=True)}</pubDate>", item)
+            item = re.sub(r"<title>[^<:]*:", f"<title>{word} {n}:", item, count=1)
+            item = re.sub(r"/covers/[^\"/]+\.jpg", f"/covers/{key}-{cover}-{n:02d}.jpg", item)
+            if guid_prefix:
+                item = re.sub(r"<guid isPermaLink=\"false\">[^<]*</guid>",
+                              f'<guid isPermaLink="false">{guid_prefix}-{n:02d}</guid>', item)
+                # one minute apart, all in the past, so the order is the hizb order
+                date = format_datetime(started - timedelta(minutes=61 - n), usegmt=True)
+                item = re.sub(r"<pubDate>[^<]*</pubDate>", f"<pubDate>{date}</pubDate>", item)
             out.append(item.rstrip() + "\n")
         return top + "".join(out) + "</channel>\n</rss>\n"
 
     numbered = list(enumerate(items, 1))
-    k = entry["khatma"]
-    if sys.argv[2:] == ["new"]:
-        # the reading feed keeps its title and description; only the ids, dates and khatma change
-        top = re.sub(r"<description>[^<]*</description>",
-                     f"<description>القرآن الكريم بالأحزاب بصوت {name}: ستون حلقة، حلقة لكل حزب. {ordinal(k)}. "
-                     "المصدر: mp3quran.net</description>", head, count=1)
-        body = feed(name, "", numbered, f"{key}-k{k}-hizb").split("<item>", 1)[1]
-        (HERE / f"{key}.xml").write_text(top + "<item>" + body, encoding="utf-8")
+    (HERE / f"{key}.xml").write_text(feed(
+        "الحفظ", "حفظ", "hifz",
+        f"للحفظ: القرآن الكريم بصوت {name}، ستون حلقة، حلقة لكل حزب. {ordinal(k)}. المصدر: mp3quran.net",
+        numbered, f"{key}-k{k}-hizb" if new else None), encoding="utf-8")
     (HERE / f"{key}-review.xml").write_text(feed(
-        f"{name} — المراجعة",
-        f"مراجعة الأحزاب من {REVIEW_FROM} إلى 60 بصوت {name}.",
+        "المراجعة", "مراجعة", "review",
+        f"للمراجعة: الأحزاب من {REVIEW_FROM} إلى 60 بصوت {name}.",
         numbered[REVIEW_FROM - 1:], f"{key}-review-hizb"), encoding="utf-8")
     print(f"{key}: {ordinal(k)}, review {61 - REVIEW_FROM} episodes")
 
