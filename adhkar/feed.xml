@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+<channel><title>أذكار الصباح والمساء</title><link>https://youtu.be/3ohmiDv3dVA</link><language>ar</language>
+<description>أذكار الصباح والمساء، وقبلها آية الكرسي والإخلاص والمعوذتان.</description>
+<itunes:author>أحمد النفيس وسعود الشريم</itunes:author><itunes:type>serial</itunes:type>
+<itunes:image href="https://raw.githubusercontent.com/Faisal9909/listen-podcast/main/adhkar/cover-v1.jpg"/>
+<itunes:category text="Religion &amp; Spirituality"><itunes:category text="Islam"/></itunes:category>
+<itunes:explicit>false</itunes:explicit><itunes:block>Yes</itunes:block>
+<item><title>أذكار الصباح</title>
+<description>آية الكرسي والإخلاص والمعوذتان بصوت سعود الشريم، ثم أذكار الصباح بصوت أحمد النفيس، جمع الشيخ صالح العصيمي.</description>
+<enclosure url="https://raw.githubusercontent.com/Faisal9909/listen-podcast/main/adhkar/morning-v1.mp3" length="8705715" type="audio/mpeg"/>
+<guid isPermaLink="false">adhkar-morning</guid><pubDate>Mon, 28 Dec 2026 03:00:00 +0000</pubDate>
+<itunes:episodeType>full</itunes:episodeType>
+<itunes:duration>544</itunes:duration></item>
+<item><title>أذكار المساء</title>
+<description>آية الكرسي والإخلاص والمعوذتان بصوت سعود الشريم، ثم أذكار المساء بصوت أحمد النفيس، جمع الشيخ صالح العصيمي.</description>
+<enclosure url="https://raw.githubusercontent.com/Faisal9909/listen-podcast/main/adhkar/evening-v1.mp3" length="8221301" type="audio/mpeg"/>
+<guid isPermaLink="false">adhkar-evening</guid><pubDate>Mon, 28 Dec 2026 03:01:00 +0000</pubDate>
+<itunes:episodeType>full</itunes:episodeType>
+<itunes:duration>514</itunes:duration></item>
+</channel></rss>
