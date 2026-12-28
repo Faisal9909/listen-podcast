@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
 <channel><title>أيسر التفاسير (عينة)</title><link>https://shamela.ws/book/10088</link><language>ar</language>
-<description>عينة صوتية من كتاب أيسر التفاسير لأبي بكر الجزائري. قراءة آلية بصوت حامد، والآيات بتلاوة الشيخ سعود الشريم من everyayah.com. للاستعمال الشخصي.</description>
+<description>عينة صوتية من كتاب أيسر التفاسير لأبي بكر الجزائري. قراءة آلية براوي VoxCPM2، والآيات بتلاوة الشيخ سعود الشريم من everyayah.com. للاستعمال الشخصي.</description>
 <itunes:author>أبو بكر الجزائري</itunes:author><itunes:type>serial</itunes:type>
 <itunes:image href="https://raw.githubusercontent.com/Faisal9909/listen-podcast/main/aysar/cover.jpg"/>
 <itunes:category text="Religion &amp; Spirituality"><itunes:category text="Islam"/></itunes:category>
 <itunes:explicit>false</itunes:explicit><itunes:block>Yes</itunes:block>
 <item><title>عينة: تفسير سورة الفاتحة، من «الحمد لله رب العالمين» إلى «إياك نعبد وإياك نستعين»</title>
 <description>عينة: تفسير سورة الفاتحة، من «الحمد لله رب العالمين» إلى «إياك نعبد وإياك نستعين»</description>
-<enclosure url="https://raw.githubusercontent.com/Faisal9909/listen-podcast/main/aysar/fatiha-sample.mp3" length="2558061" type="audio/mpeg"/>
-<guid isPermaLink="false">aysar-fatiha-sample-2</guid><pubDate>Mon, 28 Dec 2026 06:47:20 +0000</pubDate>
+<enclosure url="https://raw.githubusercontent.com/Faisal9909/listen-podcast/main/aysar/fatiha-sample-3.mp3" length="2640717" type="audio/mpeg"/>
+<guid isPermaLink="false">aysar-fatiha-sample-3</guid><pubDate>Mon, 28 Dec 2026 18:25:59 -0000</pubDate>
 <itunes:episodeType>full</itunes:episodeType>
-<itunes:duration>213</itunes:duration></item>
+<itunes:duration>220</itunes:duration></item>
 </channel></rss>
