@@ -6,6 +6,12 @@
 <itunes:image href="https://raw.githubusercontent.com/Faisal9909/listen-podcast/main/aysar/cover.jpg"/>
 <itunes:category text="Religion &amp; Spirituality"><itunes:category text="Islam"/></itunes:category>
 <itunes:explicit>false</itunes:explicit><itunes:block>Yes</itunes:block>
+<item><title>عينة: تفسير سورة يس، الآيات ١–٧</title>
+<description>عينة: تفسير سورة يس، الآيات ١–٧</description>
+<enclosure url="https://raw.githubusercontent.com/Faisal9909/listen-podcast/main/aysar/yasin-sample-1.mp3" length="2746413" type="audio/mpeg"/>
+<guid isPermaLink="false">aysar-yasin-sample-1</guid><pubDate>Tue, 29 Dec 2026 23:13:50 -0000</pubDate>
+<itunes:episodeType>full</itunes:episodeType>
+<itunes:duration>229</itunes:duration></item>
 <item><title>عينة: تفسير سورة الفاتحة، من «الحمد لله رب العالمين» إلى «إياك نعبد وإياك نستعين»</title>
 <description>عينة: تفسير سورة الفاتحة، من «الحمد لله رب العالمين» إلى «إياك نعبد وإياك نستعين»</description>
 <enclosure url="https://raw.githubusercontent.com/Faisal9909/listen-podcast/main/aysar/fatiha-sample-4.mp3" length="2755053" type="audio/mpeg"/>
