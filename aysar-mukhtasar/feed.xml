@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+<channel><title>مختصر أيسر التفاسير</title><link>https://shamela.ws/book/10088</link><language>ar</language>
+<description>اختصار آلي لكتاب أيسر التفاسير لأبي بكر الجزائري بترتيب المصحف، وليس نص الكتاب كاملًا. حُذف منه المكرر وأُضيفت جمل رابطة. قراءة آلية براوي VoxCPM2، والآيات بتلاوة الشيخ سعود الشريم. للاستعمال الشخصي.</description>
+<itunes:author>أبو بكر الجزائري (مختصر)</itunes:author><itunes:type>serial</itunes:type>
+<itunes:image href="https://raw.githubusercontent.com/Faisal9909/listen-podcast/main/aysar-mukhtasar/cover.jpg"/>
+<itunes:category text="Religion &amp; Spirituality"><itunes:category text="Islam"/></itunes:category>
+<itunes:explicit>false</itunes:explicit><itunes:block>Yes</itunes:block>
+<item><title>الفاتحة، الآيات ١–٧: الحمد والدعاء بالهداية</title><description>الفاتحة، الآيات ١–٧: الحمد والدعاء بالهداية: التلاوة، ثم المعنى المختصر، ثم هداية الآيات.</description>
+<enclosure url="https://raw.githubusercontent.com/Faisal9909/listen-podcast/aysar-audio/001-01.mp3" length="2662231" type="audio/mpeg"/>
+<guid isPermaLink="false">aysar-001-01</guid><pubDate>Fri, 01 Jan 2027 20:07:32 +0000</pubDate>
+<itunes:season>1</itunes:season><itunes:episode>1</itunes:episode><itunes:episodeType>full</itunes:episodeType>
+<itunes:duration>333</itunes:duration></item>
+</channel></rss>
